@@ -8,11 +8,13 @@ import 描述符本 from "./pages/描述符本.jsx";
 import 接口占位 from "./pages/接口占位.jsx";
 import 热拔账 from "./pages/热拔账.jsx";
 import 枚口核 from "./pages/枚口核.jsx";
+import 再插拒证 from "./pages/再插拒证.jsx";
 
 const 链 = [
   ["/", "总览台"],
   ["/宿主口", "宿主口"],
   ["/插拔流水", "插拔流水"],
+  ["/再插拒证", "再插拒证"],
   ["/枚举树", "枚举树"],
   ["/描述符本", "描述符本"],
   ["/接口占位", "接口占位"],
@@ -55,6 +57,7 @@ export default function App() {
           <Route path="/" element={<总览台 />} />
           <Route path="/宿主口" element={<宿主口 />} />
           <Route path="/插拔流水" element={<插拔流水 />} />
+          <Route path="/再插拒证" element={<再插拒证 />} />
           <Route path="/枚举树" element={<枚举树 />} />
           <Route path="/描述符本" element={<描述符本 />} />
           <Route path="/接口占位" element={<接口占位 />} />

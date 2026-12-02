@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.db import 连接
-from app.modules import 插脊枚举
+from app.modules import 插脊枚举, 同口再插拒
 
 api = APIRouter()
 
@@ -24,6 +24,10 @@ class 钉入(BaseModel):
 
 class 口号入(BaseModel):
     口号: str = "口甲"
+
+
+class 清态入(BaseModel):
+    世代: int
 
 
 def _rows(sql: str, args=()):
@@ -76,6 +80,35 @@ def 宿主口():
 @api.get("/api/插拔流水")
 def 插拔流水():
     return _rows("SELECT * FROM 插拔流水 ORDER BY 记时 DESC, 流水号 DESC")
+
+
+@api.get("/api/再插拒证")
+def 再插拒证(口号: str | None = None):
+    c = 连接()
+    try:
+        return 同口再插拒.拒证行(c, 口号)
+    finally:
+        c.close()
+
+
+@api.post("/api/清态写")
+def 清态写(body: 清态入):
+    c = 连接()
+    try:
+        return 同口再插拒.清态写(c, body.世代)
+    except 插脊枚举.脊异常 as e:
+        raise HTTPException(400, str(e)) from e
+    finally:
+        c.close()
+
+
+@api.get("/api/清态世代")
+def 清态世代():
+    c = 连接()
+    try:
+        return {"世代": 同口再插拒.当前世代(c)}
+    finally:
+        c.close()
 
 
 @api.get("/api/枚举树")

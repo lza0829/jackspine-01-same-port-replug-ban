@@ -2,7 +2,6 @@ from app.db import 连接
 from app.modules import 插脊枚举
 
 STUBS = [
-    "同口再插拒",
     "半截枚举回滚",
     "描述符世代钉",
     "跨口串绑禁",
@@ -42,6 +41,11 @@ def 初始化库() -> None:
     c = 连接()
     插脊枚举.初始化(c)
     c.executescript(建表附)
+    # 同口再插拒已落地：拉起专簿、树根键列与清态世代，并清半截残留
+    from app.modules import 同口再插拒
+
+    同口再插拒.初始化(c)
+    同口再插拒._清残留有树(c)
     for 名 in STUBS:
         c.execute("INSERT OR IGNORE INTO 空桩(名,状态) VALUES(?, '空桩')", (名,))
         stub_dir = (

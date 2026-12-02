@@ -75,8 +75,21 @@ CREATE TABLE IF NOT EXISTS 热拔账 (
 
 def 演示清台(c) -> dict:
     初始化(c)
-    for t in ("热拔账", "接口占位", "描述符本", "枚举树", "插拔流水", "宿主口册"):
+    # 同口再插拒的专簿、树根键列与清态世代随底座一起拉起
+    from app.modules import 同口再插拒
+
+    同口再插拒.初始化(c)
+    for t in (
+        "热拔账",
+        "接口占位",
+        "描述符本",
+        "枚举树",
+        "插拔流水",
+        "再插拒证",
+        "宿主口册",
+    ):
         c.execute(f"DELETE FROM {t}")
+    同口再插拒.重置世代(c)
     ts = 现在()
     ports = [
         ("口甲", "前面板甲口"),
@@ -93,6 +106,12 @@ def 演示清台(c) -> dict:
 
 
 def 总览(c) -> dict:
+    有专簿 = c.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='再插拒证'"
+    ).fetchone()
+    拒证 = (
+        c.execute("SELECT COUNT(*) FROM 再插拒证").fetchone()[0] if 有专簿 else 0
+    )
     return {
         "口数": c.execute("SELECT COUNT(*) FROM 宿主口册").fetchone()[0],
         "有树口": c.execute("SELECT COUNT(*) FROM 宿主口册 WHERE 态!='空'").fetchone()[0],
@@ -100,6 +119,7 @@ def 总览(c) -> dict:
         "钉中占位": c.execute("SELECT COUNT(*) FROM 接口占位 WHERE 态='钉'").fetchone()[0],
         "流水行": c.execute("SELECT COUNT(*) FROM 插拔流水").fetchone()[0],
         "热拔行": c.execute("SELECT COUNT(*) FROM 热拔账").fetchone()[0],
+        "再插拒证": 拒证,
     }
 
 
@@ -132,39 +152,18 @@ def 插(
     配置: str = "cfg0",
     幂等键: str = "",
 ) -> dict:
-    port = _口(c, 口号)
-    if port["冻结"] == "是":
-        raise 脊异常("宿主口已冻结")
-    if port["态"] != "空":
-        流水号 = 新号("流水")
-        ts = 现在()
-        c.execute(
-            "INSERT INTO 插拔流水(流水号,口号,向,结果,记时) VALUES(?,?,?,?,?)",
-            (流水号, 口号, "插", "拒", ts),
-        )
-        c.commit()
-        raise 脊异常("同口已有树")
-    ts = 现在()
-    流水号 = 新号("流水")
-    结点号 = 新号("结")
-    c.execute(
-        "INSERT INTO 插拔流水(流水号,口号,向,结果,记时) VALUES(?,?,?,?,?)",
-        (流水号, 口号, "插", "成", ts),
+    # 同口再插收口唯一通道：条件 UPDATE 抢口 + 再插拒证专簿
+    from app.modules import 同口再插拒
+
+    return 同口再插拒.插(
+        c,
+        口号,
+        厂商=厂商,
+        产品=产品,
+        类码=类码,
+        配置=配置,
+        幂等键=幂等键,
     )
-    c.execute(
-        "INSERT INTO 枚举树(结点号,口号,父结点,层深,类码摘要,名,入树时) VALUES(?,?,?,?,?,?,?)",
-        (结点号, 口号, "", 0, 类码, 产品, ts),
-    )
-    c.execute(
-        "INSERT INTO 描述符本(结点号,厂商,产品,配置摘要,世代,写时) VALUES(?,?,?,?,?,?)",
-        (结点号, 厂商, 产品, 配置, 1, ts),
-    )
-    c.execute(
-        "UPDATE 宿主口册 SET 态=?, 更新时=? WHERE 口号=?",
-        ("有树", ts, 口号),
-    )
-    c.commit()
-    return {"流水号": 流水号, "结点号": 结点号, "口号": 口号, "态": "有树"}
 
 
 def 钉占位(c, 结点号: str, 接口序: int = 0, 幂等键: str = "") -> dict:
@@ -266,7 +265,7 @@ def 拔(c, 口号: str) -> dict:
         c.execute("DELETE FROM 描述符本 WHERE 结点号=?", (n["结点号"],))
     c.execute("DELETE FROM 枚举树 WHERE 口号=?", (口号,))
     c.execute(
-        "UPDATE 宿主口册 SET 态=?, 更新时=? WHERE 口号=?",
+        "UPDATE 宿主口册 SET 态=?, 树根键='', 更新时=? WHERE 口号=?",
         ("空", ts, 口号),
     )
     c.commit()
@@ -274,47 +273,7 @@ def 拔(c, 口号: str) -> dict:
 
 
 def 枚口核(c, 口号: str | None = None) -> dict:
-    if 口号:
-        ports = [dict(_口(c, 口号))]
-    else:
-        ports = [dict(r) for r in c.execute("SELECT * FROM 宿主口册").fetchall()]
-    行 = []
-    全过 = True
-    for p in ports:
-        口号_ = p["口号"]
-        树根 = c.execute(
-            "SELECT COUNT(*) FROM 枚举树 WHERE 口号=? AND 父结点=''",
-            (口号_,),
-        ).fetchone()[0]
-        钉 = c.execute(
-            "SELECT COUNT(*) FROM 接口占位 WHERE 口号=? AND 态='钉'",
-            (口号_,),
-        ).fetchone()[0]
-        期望 = "空"
-        if 树根 and 钉:
-            期望 = "忙" if p["态"] != "忙拔" else "忙拔"
-        elif 树根:
-            期望 = "有树"
-        elif 钉:
-            期望 = "忙"
-        过 = p["态"] == 期望 or (p["态"] == "忙拔" and 钉 > 0)
-        if p["态"] == "忙拔":
-            过 = 钉 > 0
-        elif p["态"] == "忙":
-            过 = 树根 > 0 and 钉 > 0
-        elif p["态"] == "有树":
-            过 = 树根 > 0 and 钉 == 0
-        elif p["态"] == "空":
-            过 = 树根 == 0 and 钉 == 0
-        if not 过:
-            全过 = False
-        行.append(
-            {
-                "口号": 口号_,
-                "口态": p["态"],
-                "树根": 树根,
-                "钉中": 钉,
-                "核对": "过" if 过 else "破",
-            }
-        )
-    return {"全过": 全过, "行": 行}
+    # 核证唯一出口在同口再插拒模块：口态/树根数/拒证位/核对点同票
+    from app.modules import 同口再插拒
+
+    return 同口再插拒.枚口核(c, 口号)
